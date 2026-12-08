@@ -232,7 +232,7 @@ html{scroll-padding-top:11rem}
 <nav id="nav" aria-label="Menu"></nav>
 <main id="main"></main>
 <footer><b>BAHAGI : Bank of Aligned and Helpful Academic Guides in Imelda</b><br>Field Office of Imelda, Schools Division of Zamboanga Sibugay
-<div class="credit">Created by: <b>Mark Jumil T. Padilla</b>, School Head, Baluyan Elementary School<br>Date created: December 8, 2026<br>Version 1.8</div></footer>
+<div class="credit">Created by: <b>Mark Jumil T. Padilla</b>, School Head, Baluyan Elementary School<br>Date created: December 8, 2026<br>Version 1.9</div></footer>
 <div class="veil" id="veil"><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="alert"></div>
 <canvas id="dust" aria-hidden="true"></canvas>
@@ -611,7 +611,7 @@ function pagePin(){
   var field = pinField;
   $('main').innerHTML = '<h1>'+(first?'Create your own PIN':'Change PIN')+'</h1><div class="card">'+
     (first?'<div class="msg warn">For your safety, please change the default PIN before you continue.</div>':field('p_old','Current PIN'))+
-    field('p_new','New PIN (4 to 6 numbers)')+field('p_again','Type the new PIN again')+
+    '<div class="msg warn">The BAHAGI admin can see your PIN. Do not use the PIN of your ATM, bank or other accounts.</div>'+field('p_new','New PIN (4 to 6 numbers)')+field('p_again','Type the new PIN again')+
     '<div class="row"><button onclick="changePin()">Save PIN</button></div></div>';
 }
 function changePin(){
@@ -891,7 +891,7 @@ function pageAdmin(){
     waitingList(a)+
     '<h2>People and roles</h2><div class="row"><button onclick="editUser(-1)">Add a Person</button>'+
     (a.users.some(function(u){return u.email.indexOf('sample.')===0;})?'<button class="red" onclick="removeSamples()">Remove Sample Accounts</button>':'')+'</div><div style="margin-top:.6rem">'+
-    a.users.map(function(u,i){ if(u.waiting) return ''; return '<div class="card" id="person_'+h(u.email.toLowerCase())+'" data-name="person_'+h(u.name.toLowerCase())+'"><b>'+h(u.name)+'</b>'+(u.active?'':' <span class="state Returned">Inactive</span>')+'<div class="small">'+h(u.email)+'. '+h(u.school)+'. '+h(u.position||'No position yet')+'</div><div class="small">'+h(u.roles.join(', '))+'</div><div class="small">'+h(u.subjects.map(function(s){return c.subjects[s].label;}).join(', '))+'</div><div class="row"><button class="light" onclick="editUser('+i+')">Edit</button><button class="light" onclick="resetPin('+i+')">Reset PIN</button></div></div>'; }).join('')+'</div>'+
+    a.users.map(function(u,i){ if(u.waiting) return ''; return '<div class="card" id="person_'+h(u.email.toLowerCase())+'" data-name="person_'+h(u.name.toLowerCase())+'"><b>'+h(u.name)+'</b>'+(u.active?'':' <span class="state Returned">Inactive</span>')+'<div class="small">'+h(u.email)+'. '+h(u.school)+'. '+h(u.position||'No position yet')+'</div><div class="small">'+h(u.roles.join(', '))+'</div><div class="small">'+h(u.subjects.map(function(s){return c.subjects[s].label;}).join(', '))+'</div>'+(u.pin===null||u.pin===undefined?'':'<div class="small" id="pin_'+i+'">PIN: <b>hidden</b></div>')+'<div class="row">'+(u.pin===null||u.pin===undefined?'':'<button class="light" onclick="showPin('+i+')">Show PIN</button>')+'<button class="light" onclick="editUser('+i+')">Edit</button><button class="light" onclick="resetPin('+i+')">Reset PIN</button></div></div>'; }).join('')+'</div>'+
     deadlineAdmin()+bulkAdmin()+assignmentAdmin()+
     '<h2>Terms and weeks</h2><div class="card"><label>Open terms</label><div class="choices">'+[1,2,3].map(function(t){return tick('checkbox','ot',t,'Term '+t,c.openTerms.indexOf(t)>-1);}).join('')+'</div><label for="wk">Number of weeks in a term</label><input type="number" id="wk" min="1" max="20" value="'+c.weeks+'"><div class="row"><button onclick="saveSettings()">Save</button></div></div>'+
     '<h2>Total downloads: '+a.total+'</h2>'+
@@ -909,6 +909,12 @@ function waitingList(a){
 }
 function approveUser(i,yes){
   call('approveUser',{email:S.admin.users[i].email, approve:yes}).then(function(){ toast(yes?'Approved. They can now sign in.':'Registration removed.'); go('admin'); }).catch(fail);
+}
+function showPin(i){
+  var el=$('pin_'+i), pin=S.admin.users[i].pin;
+  if(el.getAttribute('data-open')){ el.removeAttribute('data-open'); el.innerHTML='PIN: <b>hidden</b>'; return; }
+  el.setAttribute('data-open','1');
+  el.innerHTML = pin ? 'PIN: <b>'+h(pin)+'</b>' : 'PIN: <b>not available</b>. It was made before this update. Press Reset PIN. It will show after the user creates a new one.';
 }
 function resetPin(i){
   var u = S.admin.users[i];
