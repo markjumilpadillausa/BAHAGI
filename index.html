@@ -233,7 +233,7 @@ html{scroll-padding-top:11rem}
 <nav id="nav" aria-label="Menu"></nav>
 <main id="main"></main>
 <footer><b>BAHAGI : Bank of Aligned and Helpful Academic Guides in Imelda</b><br>Field Office of Imelda, Schools Division of Zamboanga Sibugay
-<div class="credit">Created by: <b>Mark Jumil T. Padilla</b>, School Head, Baluyan Elementary School<br>Date created: December 8, 2026<br>Version 2.0</div></footer>
+<div class="credit">Created by: <b>Mark Jumil T. Padilla</b>, School Head, Baluyan Elementary School<br>Date created: December 8, 2026<br>Version 2.1</div></footer>
 <div class="veil" id="veil"><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="alert"></div>
 <canvas id="dust" aria-hidden="true"></canvas>
@@ -539,6 +539,18 @@ function usePublic(r){
   if(changed) store('bahagi_public', text);
   return changed;
 }
+/* ---------- live refresh: ask the server every few seconds if anything was saved ---------- */
+var LIVE = {t:null, busy:false, pages:['home','download','check','mine','notices','monitor','certs','team','admin']};
+function livePulse(){
+  if(LIVE.busy || document.hidden || !navigator.onLine) return;
+  LIVE.busy = true;
+  call('pulse',{},true).then(function(r){
+    var was = LIVE.t; LIVE.t = r.t;
+    if(was!==null && was!==r.t && LIVE.pages.indexOf(S.page)>=0 && calmNow()) loadPage(S.page);
+  }).catch(function(){}).then(function(){ LIVE.busy = false; });
+}
+setInterval(livePulse, 5000); livePulse();
+document.addEventListener('visibilitychange', function(){ if(!document.hidden) livePulse(); });
 function loadPublic(){ return call('publicData',{},true).then(usePublic); }
 function pageDownload(){
   if(!S.config){ $('main').innerHTML='<h1>Download Files</h1><p>Loading the files...</p>'; return; }
