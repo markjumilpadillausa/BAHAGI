@@ -112,6 +112,7 @@ button.flip{background:none;border:0;padding:0;min-height:128px;display:block;po
 .flip .backf{transform:rotateY(180deg);background:#fff;line-height:1.2}
 .flip .backf b{font-size:1.05rem}
 .flip .backf small{font-size:.72rem;font-weight:400;margin-top:.2rem}
+table.team{font-size:1.15rem}.team th,.team td{padding:.7rem .9rem}.team .tc{text-align:center}.team td.tc{font-size:1.5rem;font-weight:800}.team td.zero{color:#c4124b}.team tr.grade td{background:#dcebd0;font-weight:800;color:#1e4a14}
 #sentence{font-size:1.15rem;margin:.9rem 0 0;line-height:1.8}
 #sentence span{border-radius:6px;padding:.05rem .25rem;transition:background .3s,color .3s}
 #sentence span.on{background:var(--gold);color:#000;font-weight:700}
@@ -232,7 +233,7 @@ html{scroll-padding-top:11rem}
 <nav id="nav" aria-label="Menu"></nav>
 <main id="main"></main>
 <footer><b>BAHAGI : Bank of Aligned and Helpful Academic Guides in Imelda</b><br>Field Office of Imelda, Schools Division of Zamboanga Sibugay
-<div class="credit">Created by: <b>Mark Jumil T. Padilla</b>, School Head, Baluyan Elementary School<br>Date created: December 8, 2026<br>Version 1.9</div></footer>
+<div class="credit">Created by: <b>Mark Jumil T. Padilla</b>, School Head, Baluyan Elementary School<br>Date created: December 8, 2026<br>Version 2.0</div></footer>
 <div class="veil" id="veil"><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="alert"></div>
 <canvas id="dust" aria-hidden="true"></canvas>
@@ -330,7 +331,7 @@ function loadPage(page){
     if(setMe(r)) draw();
     if(page==='notices' && S.me.notices.some(function(n){return !n.read;})) call('markRead',{},true).then(function(){ S.me.notices.forEach(function(n){n.read=true;}); drawNav(); }).catch(fail);
   }).catch(fail);
-  if(page==='admin' && S.me.user.admin){
+  if((page==='admin'||page==='team') && S.me.user.admin){
     var first = !S.admin;
     fetchAdmin(!first).then(function(r){
       if(first ? S.page!==page : !here()) return;
@@ -376,7 +377,7 @@ function drawNav(){
     if(u.validator) tabs.push(['check','To Check ('+S.me.queue.length+')']);
     tabs.push(['notices','Notices'+(unread?' ('+unread+' new)':'')]);
     tabs.push(['monitor', u.admin?'Monitoring':'My Monitoring']);
-    if(u.admin) tabs.push(['certs','Certificate List'],['admin','Admin']);
+    if(u.admin) tabs.push(['certs','Certificate List'],['team','Team Count'],['admin','Admin']);
     tabs.push(['profile','My Profile'],['pin','Change PIN'],['out','Sign Out']);
   } else tabs.push(['signin','Teacher Sign In'],['register','Register']);
   $('nav').innerHTML = tabs.map(function(t){
@@ -386,9 +387,9 @@ function drawNav(){
 }
 function draw(){
   drawNav();
-  var pages = {home:pageHome, download:pageDownload, signin:pageSignIn, register:pageRegister, profile:pageProfile, monitor:pageMonitor, certs:pageCerts, pin:pagePin, upload:pageUpload, mine:pageMine, check:pageCheck, notices:pageNotices, admin:pageAdmin};
-  var needs = ['upload','mine','check','notices','admin','pin','profile','monitor','certs'];
-  if((S.page==='certs'||S.page==='admin') && S.me && !S.me.user.admin) S.page='home';
+  var pages = {home:pageHome, download:pageDownload, signin:pageSignIn, register:pageRegister, profile:pageProfile, monitor:pageMonitor, certs:pageCerts, team:pageTeam, pin:pagePin, upload:pageUpload, mine:pageMine, check:pageCheck, notices:pageNotices, admin:pageAdmin};
+  var needs = ['upload','mine','check','notices','admin','pin','profile','monitor','certs','team'];
+  if((S.page==='certs'||S.page==='admin'||S.page==='team') && S.me && !S.me.user.admin) S.page='home';
   if(needs.indexOf(S.page)>-1 && !S.me){
     if(S.opening){ $('main').innerHTML = '<div class="card">Opening your page...</div>'; return; }
     S.page='signin';
@@ -882,6 +883,30 @@ function table(head, rows){
   if(!rows.length) return '<div class="card">Nothing to show yet.</div>';
   return '<div class="scroll"><table><tr>'+head.map(function(x){return '<th>'+x+'</th>';}).join('')+'</tr>'+
     rows.map(function(r){return '<tr>'+r.map(function(c){return '<td>'+h(c)+'</td>';}).join('')+'</tr>';}).join('')+'</table></div>';
+}
+function pageTeam(){
+  var a = S.admin;
+  if(!a){ $('main').innerHTML='<h1>Team Count</h1><p>Loading...</p>'; return; }
+  var c = S.config, cols = [['LPT Writer','LPT Writers'],['PPT Developer','PPT Developers'],['LPT Validator','LPT Validators'],['PPT Validator','PPT Validators']];
+  var people = a.users.filter(function(u){ return u.active && !u.waiting && u.email.indexOf('sample.')!==0; });
+  var groups = {};
+  Object.keys(c.subjects).forEach(function(k){ var g = (c.subjects[k].label.match(/(\d+)\s*$/)||[0,'0'])[1]; (groups[g]=groups[g]||[]).push(k); });
+  var cell = function(n){ return '<td class="tc'+(n?'':' zero')+'">'+n+'</td>'; };
+  var body = '', all = {};
+  cols.forEach(function(x){ all[x[0]]=0; });
+  people.forEach(function(u){ cols.forEach(function(x){ if(u.roles.indexOf(x[0])>=0) all[x[0]]++; }); });
+  Object.keys(groups).sort(function(x,y){return x-y;}).forEach(function(g){
+    body += '<tr class="grade"><td colspan="'+(cols.length+1)+'">GRADE '+h(g)+'</td></tr>';
+    groups[g].forEach(function(k){
+      body += '<tr><td><b>'+h(c.subjects[k].label)+'</b></td>'+cols.map(function(x){
+        return cell(people.filter(function(u){ return u.roles.indexOf(x[0])>=0 && u.subjects.indexOf(k)>=0; }).length);
+      }).join('')+'</tr>';
+    });
+  });
+  body += '<tr class="grade"><td><b>ALL PEOPLE IN BAHAGI</b></td>'+cols.map(function(x){ return '<td class="tc">'+all[x[0]]+'</td>'; }).join('')+'</tr>';
+  $('main').innerHTML = '<h1>Team Count</h1><div class="card noprint"><p class="small">Counts only approved and active accounts. A person with two roles or two subjects is counted in each one. Red zero means nobody yet. Press Print or take a screenshot.</p><div class="row"><button class="light" onclick="window.print()">Print or Save as PDF</button></div></div>'+
+    '<div class="scroll"><table class="team"><tr><th>Grade and Subject</th>'+cols.map(function(x){return '<th class="tc">'+x[1]+'</th>';}).join('')+'</tr>'+body+'</table></div>'+
+    '<p class="small">BAHAGI team count as of '+h(new Date().toLocaleDateString('en-PH',{year:'numeric',month:'long',day:'numeric'}))+'</p>';
 }
 function pageAdmin(){
   var a = S.admin;
