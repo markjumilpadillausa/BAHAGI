@@ -113,6 +113,8 @@ button.flip{background:none;border:0;padding:0;min-height:128px;display:block;po
 .flip .backf b{font-size:1.05rem}
 .flip .backf small{font-size:.72rem;font-weight:400;margin-top:.2rem}
 table.team{font-size:1.15rem}.team th,.team td{padding:.7rem .9rem}.team .tc{text-align:center}.team td.tc{font-size:1.5rem;font-weight:800}.team td.zero{color:#c4124b}.team tr.grade td{background:#dcebd0;font-weight:800;color:#1e4a14}
+details.wk summary{cursor:pointer;list-style:none}details.wk summary::-webkit-details-marker{display:none}details.wk summary .small{display:block;margin-top:.2rem}
+details.wk h3{margin:.9rem 0 .2rem;color:var(--green,#1e4a14);font-size:1rem}.pre{white-space:pre-line;line-height:1.55}
 #sentence{font-size:1.15rem;margin:.9rem 0 0;line-height:1.8}
 #sentence span{border-radius:6px;padding:.05rem .25rem;transition:background .3s,color .3s}
 #sentence span.on{background:var(--gold);color:#000;font-weight:700}
@@ -233,7 +235,7 @@ html{scroll-padding-top:11rem}
 <nav id="nav" aria-label="Menu"></nav>
 <main id="main"></main>
 <footer><b>BAHAGI : Bank of Aligned and Helpful Academic Guides in Imelda</b><br>Field Office of Imelda, Schools Division of Zamboanga Sibugay
-<div class="credit">Created by: <b>Mark Jumil T. Padilla</b>, School Head, Baluyan Elementary School<br>Date created: December 8, 2026<br>Version 2.1</div></footer>
+<div class="credit">Created by: <b>Mark Jumil T. Padilla</b>, School Head, Baluyan Elementary School<br>Date created: December 8, 2026<br>Version 2.2</div></footer>
 <div class="veil" id="veil"><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="alert"></div>
 <canvas id="dust" aria-hidden="true"></canvas>
@@ -285,7 +287,7 @@ function call(action, data, quiet, stopper){
     }, function(e){ if(!quiet) busy(-1); throw e; });
 }
 function outdate(action){
-  if(/^(validate|approveUser|saveUser|removeSamples|clearData|saveProfile|resetPin|saveSettings|saveDeadlines|saveAssignment|saveAssignments|uploadChunk)$/.test(action)) R = null;
+  if(/^(validate|approveUser|saveUser|removeSamples|clearData|saveProfile|resetPin|saveSettings|saveDeadlines|saveAssignment|saveAssignments|savePlan|autoAssign|claimFile|releaseFile|uploadChunk)$/.test(action)) R = null;
   if(/^(approveUser|saveUser|removeSamples|clearData|saveProfile)$/.test(action)) S.admin = null;
 }
 var toastTimer;
@@ -319,6 +321,12 @@ function go(page, isBack){
 }
 function calmNow(){ return !S.touched && !waiting && !$('veil').classList.contains('on'); }
 function loadPage(page){
+  if(page==='plan') call('planPublic',{},true).then(function(r){
+    var text = JSON.stringify(r), first = !S.plan;
+    if(text===S.planText) return;
+    S.planText = text; S.plan = r;
+    if(S.page==='plan' && (first || calmNow())) draw();
+  }).catch(function(e){ if(!S.plan) fail(e); });
   if(page==='download' || page==='home') loadPublic().then(function(changed){
     if(!changed) return;
     if(S.page==='download') draw();
@@ -370,7 +378,7 @@ function prepare(){
 function drawNav(){
   var tabs = [['home','Home']];
   if(S.page!=='home') tabs.push(['back','Back']);
-  tabs.push(['download','Download Files']);
+  tabs.push(['download','Download Files'],['plan','Learning Plan']);
   if(S.me){
     var u = S.me.user, unread = S.me.notices.filter(function(n){return !n.read;}).length;
     if(u.types.length) tabs.push(['upload','Upload'],['mine','My Uploads']);
@@ -387,7 +395,7 @@ function drawNav(){
 }
 function draw(){
   drawNav();
-  var pages = {home:pageHome, download:pageDownload, signin:pageSignIn, register:pageRegister, profile:pageProfile, monitor:pageMonitor, certs:pageCerts, team:pageTeam, pin:pagePin, upload:pageUpload, mine:pageMine, check:pageCheck, notices:pageNotices, admin:pageAdmin};
+  var pages = {home:pageHome, download:pageDownload, signin:pageSignIn, register:pageRegister, profile:pageProfile, monitor:pageMonitor, certs:pageCerts, team:pageTeam, plan:pagePlan, pin:pagePin, upload:pageUpload, mine:pageMine, check:pageCheck, notices:pageNotices, admin:pageAdmin};
   var needs = ['upload','mine','check','notices','admin','pin','profile','monitor','certs','team'];
   if((S.page==='certs'||S.page==='admin'||S.page==='team') && S.me && !S.me.user.admin) S.page='home';
   if(needs.indexOf(S.page)>-1 && !S.me){
@@ -540,7 +548,7 @@ function usePublic(r){
   return changed;
 }
 /* ---------- live refresh: ask the server every few seconds if anything was saved ---------- */
-var LIVE = {t:null, busy:false, pages:['home','download','check','mine','notices','monitor','certs','team','admin']};
+var LIVE = {t:null, busy:false, pages:['home','download','plan','check','mine','notices','monitor','certs','team','admin']};
 function livePulse(){
   if(LIVE.busy || document.hidden || !navigator.onLine) return;
   LIVE.busy = true;
@@ -827,7 +835,8 @@ function workCard(x, buttons){
     (x.checkedBy?'<div class="small"><b>'+(x.status==='Approved'?'Validated by':'Returned by')+':</b> '+h(x.checkedBy)+', '+h(x.checkedOn)+'</div>':'')+
     (x.comment?'<div class="msg '+(x.status==='Returned'?'bad':'good')+'">'+h(x.comment)+'</div>':'')+
     (x.evidence&&x.evidence.length?'<div><b>Evidence:</b> '+x.evidence.map(function(u,i){return '<a target="_blank" rel="noopener" href="'+h(u)+'">Picture '+(i+1)+'</a>';}).join(' &nbsp; ')+'</div>':'')+
-    '<div class="row"><a class="btn light" target="_blank" rel="noopener" href="'+h(x.open)+'">Open File</a>'+(buttons||'')+'</div></div>';
+    (x.status==='Pending'&&x.claimBy?'<div class="msg warn">'+(x.claimMine?'You opened this file. Other validators can no longer see it.':'Being checked by '+h(x.claimBy)+'.')+'</div>':'')+
+    '<div class="row"><a class="btn light" target="_blank" rel="noopener" href="'+h(x.open)+'"'+(x.status==='Pending'&&!S.me.user.admin?' onclick="claimFile(\''+x.id+'\')"':'')+'>Open File</a>'+(buttons||'')+'</div></div>';
 }
 function pageMine(){
   var newest = {};
@@ -842,10 +851,12 @@ function reupload(id){
   U.type=x.type; U.term=x.term; U.week=String(x.week); U.subject=x.subject; U.mode=x.session?'session':'week';
   go('upload'); S.focus='slot_'+x.session;
 }
+function claimFile(id){ call('claimFile',{id:id},true).catch(fail); }
+function releaseFile(id){ call('releaseFile',{id:id}).then(function(){ toast('Released. Other validators can see it again.'); loadPage('check'); }).catch(fail); }
 function pageCheck(){
   var q = S.me.queue;
   var html = '<h1>Files to Check</h1>'+(q.length ? q.map(function(x){
-    return workCard(x, '<button onclick="decide(\''+x.id+'\',\'approve\')">Approve</button><button class="red" onclick="decide(\''+x.id+'\',\'revise\')">Return for Revision</button><button class="red" onclick="decide(\''+x.id+'\',\'wrong\')">Return, Wrong File Attached</button>');
+    return workCard(x, '<button onclick="decide(\''+x.id+'\',\'approve\')">Approve</button><button class="red" onclick="decide(\''+x.id+'\',\'revise\')">Return for Revision</button><button class="red" onclick="decide(\''+x.id+'\',\'wrong\')">Return, Wrong File Attached</button>'+(x.claimBy&&(x.claimMine||S.me.user.admin)?'<button class="light" onclick="releaseFile(\''+x.id+'\')">Release to other validators</button>':''));
   }).join('') : '<div class="card">No files are waiting for you.</div>');
   if(S.me.published.length) html += '<h2>'+(S.me.user.admin?'Published files':'Files you approved')+'</h2>'+S.me.published.map(function(x){
     return workCard(x, '<button class="red" onclick="decide(\''+x.id+'\',\'revise\')">Remove and Return</button>');
@@ -890,6 +901,50 @@ function applyFocus(){
   clearTimeout(applyFocus.t); applyFocus.t = setTimeout(function(){ S.focus=''; }, 2500);
 }
 
+/* ---------- learning plan (public) ---------- */
+function mailto(p){ return '<a href="mailto:'+h(p.email)+'">'+h(p.email)+'</a>'; }
+function whoList(list){
+  return list.length ? list.map(function(p){ return p.email ? '<b>'+h(p.name)+'</b>, '+h(p.school)+', '+mailto(p) : h(p.name)+' <span class="small">(not yet registered)</span>'; }).join('<br>') : '<span class="small">Not yet assigned</span>';
+}
+function pagePlan(){
+  var P = S.plan;
+  if(!P){ $('main').innerHTML = '<h1>Learning Plan</h1><p>Loading...</p>'; return; }
+  var view = S.planView || 'obj', subj = S.planSubject || Object.keys(P.subjects)[0];
+  var tabs = '<div class="row" style="margin-bottom:.6rem"><button class="'+(view==='obj'?'':'light')+'" onclick="S.planView=\'obj\';draw()">Learning Objectives</button><button class="'+(view==='who'?'':'light')+'" onclick="S.planView=\'who\';draw()">Writers and Developers</button></div>';
+  if(view==='obj'){
+    var rows = P.plan.filter(function(x){ return x.s===subj; });
+    var body = rows.length ? rows.map(function(x){
+      var first = String(x.c||'').split('\n')[0];
+      return '<details class="card wk"><summary><b>Term '+x.t+', Week '+x.w+'</b><span class="small"> '+h(first)+'</span></summary>'+
+        '<h3>Learning competencies</h3><div class="pre">'+h(x.c)+'</div>'+
+        (x.f?'<h3>Text focus</h3><div class="pre">'+h(x.f)+'</div>':'')+
+        x.o.map(function(o,i){ return '<h3>Session '+(i+1)+'</h3><div class="pre">'+h(o)+'</div>'; }).join('')+
+        '<h3>LPT writer</h3><div>'+whoList(x.wr)+'</div><h3>PPT developer</h3><div>'+whoList(x.pp)+'</div></details>';
+    }).join('') : '<div class="card">The learning objectives for this subject are not yet posted. Please check again soon.</div>';
+    $('main').innerHTML = '<h1>Learning Plan</h1>'+tabs+'<p class="small">Use these competencies and objectives to make your own LPT or PPT, even if the shared one is not yet uploaded.</p>'+
+      '<label for="ps">Subject and grade level</label><select id="ps" onchange="S.planSubject=this.value;draw()">'+Object.keys(P.subjects).map(function(k){ return opt(k,P.subjects[k].label,subj); }).join('')+'</select>'+
+      (rows.length?'<div class="row"><button class="light" onclick="document.querySelectorAll(\'details.wk\').forEach(function(d){d.open=true;})">Open all weeks</button><button class="light" onclick="document.querySelectorAll(\'details.wk\').forEach(function(d){d.open=false;})">Close all weeks</button></div>':'')+body;
+    return;
+  }
+  var role = S.planRole||'', sub = S.planWho||'', q = (S.planQ||'').toLowerCase();
+  $('main').innerHTML = '<h1>Learning Plan</h1>'+tabs+'<p class="small">Message a writer or developer to ask for their LPT or PPT.</p>'+
+    '<div class="filters"><div><label for="pr">Role</label><select id="pr" onchange="S.planRole=this.value;drawWho()">'+opt('','LPT writers and PPT developers',role)+opt('LPT Writer','LPT writers only',role)+opt('PPT Developer','PPT developers only',role)+'</select></div>'+
+    '<div><label for="pw">Subject and grade level</label><select id="pw" onchange="S.planWho=this.value;drawWho()">'+opt('','All subjects',sub)+Object.keys(P.subjects).map(function(k){ return opt(k,P.subjects[k].label,sub); }).join('')+'</select></div>'+
+    '<div><label for="pq">Search name or school</label><input type="text" id="pq" value="'+h(S.planQ||'')+'" oninput="S.planQ=this.value;drawWho()"></div></div><div id="plist"></div>';
+  drawWho();
+}
+function drawWho(){
+  var P = S.plan, role = S.planRole||'', sub = S.planWho||'', q = (S.planQ||'').toLowerCase().trim(), box = $('plist'); if(!box) return;
+  var list = P.people.filter(function(p){
+    return (!role || p.roles.indexOf(role)>-1) && (!sub || p.subjects.indexOf(sub)>-1) && (!q || (p.name+' '+p.school).toLowerCase().indexOf(q)>-1);
+  });
+  box.innerHTML = '<p><b>'+list.length+'</b> name(s)</p>'+(list.length ? list.map(function(p){
+    return '<div class="card"><b>'+h(p.name)+'</b><div class="small">'+h(p.school)+(p.position?'. '+h(p.position):'')+'</div><div>'+mailto(p)+'</div>'+
+      '<div class="small">'+h(p.roles.join(', '))+'. '+h(p.subjects.map(function(k){ return P.subjects[k]?P.subjects[k].label:k; }).join(', '))+'</div>'+
+      (p.weeks.length?'<div class="small"><b>Assigned:</b> '+p.weeks.map(function(a){ return h(a.type+' '+(P.subjects[a.subject]?P.subjects[a.subject].label:a.subject)+', Term '+a.term+', Week '+a.weeks.join(', ')); }).join('; ')+'</div>':'')+'</div>';
+  }).join('') : '<div class="card">No names found.</div>');
+}
+
 /* ---------- admin ---------- */
 function table(head, rows){
   if(!rows.length) return '<div class="card">Nothing to show yet.</div>';
@@ -929,7 +984,7 @@ function pageAdmin(){
     '<h2>People and roles</h2><div class="row"><button onclick="editUser(-1)">Add a Person</button>'+
     (a.users.some(function(u){return u.email.indexOf('sample.')===0;})?'<button class="red" onclick="removeSamples()">Remove Sample Accounts</button>':'')+'</div><div style="margin-top:.6rem">'+
     a.users.map(function(u,i){ if(u.waiting) return ''; return '<div class="card" id="person_'+h(u.email.toLowerCase())+'" data-name="person_'+h(u.name.toLowerCase())+'"><b>'+h(u.name)+'</b>'+(u.active?'':' <span class="state Returned">Inactive</span>')+'<div class="small">'+h(u.email)+'. '+h(u.school)+'. '+h(u.position||'No position yet')+'</div><div class="small">'+h(u.roles.join(', '))+'</div><div class="small">'+h(u.subjects.map(function(s){return c.subjects[s].label;}).join(', '))+'</div>'+(u.pin===null||u.pin===undefined?'':'<div class="small" id="pin_'+i+'">PIN: <b>hidden</b></div>')+'<div class="row">'+(u.pin===null||u.pin===undefined?'':'<button class="light" onclick="showPin('+i+')">Show PIN</button>')+'<button class="light" onclick="editUser('+i+')">Edit</button><button class="light" onclick="resetPin('+i+')">Reset PIN</button></div></div>'; }).join('')+'</div>'+
-    deadlineAdmin()+bulkAdmin()+assignmentAdmin()+
+    deadlineAdmin()+planAdmin()+bulkAdmin()+assignmentAdmin()+
     '<h2>Terms and weeks</h2><div class="card"><label>Open terms</label><div class="choices">'+[1,2,3].map(function(t){return tick('checkbox','ot',t,'Term '+t,c.openTerms.indexOf(t)>-1);}).join('')+'</div><label for="wk">Number of weeks in a term</label><input type="number" id="wk" min="1" max="20" value="'+c.weeks+'"><div class="row"><button onclick="saveSettings()">Save</button></div></div>'+
     '<h2>Total downloads: '+a.total+'</h2>'+
     '<h2>Who downloads most</h2>'+table(['Name','School','District','Email','Downloads'], a.people.map(function(p){return [p.name,p.school,p.district,p.email,p.count];}))+
@@ -1017,6 +1072,7 @@ function pageRegister(){
     return;
   }
   $('main').innerHTML = '<h1>Register</h1><div class="card">'+
+    '<div class="msg warn">LPT writers and PPT developers are shown in the public list, with name, school and DepEd email, so interested teachers can message them.</div>'+
     '<label for="r_name">Full name</label><input type="text" id="r_name" autocomplete="name">'+
     '<label>School level</label><div class="choices">'+LEVELS.map(function(x){return tick('radio','lv',x,x==='National High School'?'Secondary (National High School)':x,false);}).join('')+'</div>'+
     '<label for="r_school">School name only (example: Balugo)</label><input type="text" id="r_school" list="schoollist" autocomplete="off"><datalist id="schoollist"></datalist><div class="small" id="fullschool"></div>'+
@@ -1367,6 +1423,56 @@ function loadLib(name, global){
   });
 }
 var BULK = [];
+/* ---------- learning plan: admin upload and automatic assignment ---------- */
+var PLAN_ITEMS = [];
+function parsePlan(tables){
+  var items = [], cur = null;
+  tables.forEach(function(rows){ rows.forEach(function(r){
+    var a = String(r[0]==null?'':r[0]).trim().toLowerCase(), v = r.slice(1).map(function(x){ return String(x==null?'':x).trim(); });
+    if(a==='week #' || a==='week'){ var m = (v[0]||'').match(/\d+/); if(!m) return; cur = {week:+m[0], competencies:'', objectives:[], textFocus:'', writer:'', developer:''}; items.push(cur); }
+    else if(!cur) return;
+    else if(a==='learning competencies') cur.competencies = v[0]||'';
+    else if(a==='learning objectives') cur.objectives = v.filter(String);
+    else if(a==='text focus') cur.textFocus = v[0]||'';
+    else if(a==='writer') cur.writer = v[0]||'';
+    else if(a==='ppt developer') cur.developer = v[0]||'';
+  }); });
+  return items;
+}
+function planAdmin(){
+  var c = S.config;
+  return '<h2>Learning objectives and automatic week assignment</h2><div class="card"><p class="small">Choose the subject, then the Excel file of learning competencies and objectives. The Writer and PPT Developer names in the file are matched to registered accounts and their weeks are assigned. A name that does not match is left blank for you to assign.</p>'+
+    '<label for="pl_s">Subject</label><select id="pl_s">'+Object.keys(c.subjects).map(function(k){ return opt(k,c.subjects[k].label,''); }).join('')+'</select>'+
+    '<label for="pl_t">Term</label><select id="pl_t">'+[1,2,3].map(function(t){ return opt(t,'Term '+t,3); }).join('')+'</select>'+
+    '<label for="pl_f">Excel file</label><input type="file" id="pl_f" accept=".xlsx,.xls" onchange="planRead()"><div id="pl_out"></div>'+
+    '<div class="row"><button class="light" onclick="autoAssignNow()">Match names and assign weeks again</button></div></div>';
+}
+function planRead(){
+  var f = $('pl_f').files[0]; PLAN_ITEMS = []; $('pl_out').innerHTML = ''; if(!f) return;
+  $('pl_out').innerHTML = '<div class="msg warn">Reading your file...</div>';
+  new Promise(function(ok,no){ var r = new FileReader(); r.onload=function(){ok(r.result);}; r.onerror=function(){no(new Error('The file could not be read.'));}; r.readAsArrayBuffer(f); })
+    .then(function(buf){ return loadLib('xlsx','XLSX').then(function(){ return buf; }); })
+    .then(function(buf){
+      var wb = XLSX.read(new Uint8Array(buf), {type:'array'});
+      PLAN_ITEMS = parsePlan([XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:false, defval:''})]);
+      if(!PLAN_ITEMS.length) throw new Error('No weeks were found. The first column must have Week #, Learning Competencies, Learning Objectives, Writer, and PPT Developer.');
+      var names = PLAN_ITEMS.filter(function(x){return x.writer;}).length, devs = PLAN_ITEMS.filter(function(x){return x.developer;}).length;
+      $('pl_out').innerHTML = '<div class="msg good">Found '+PLAN_ITEMS.length+' weeks. Writers named: '+names+'. PPT developers named: '+devs+'.</div><div class="row"><button onclick="planSave()">Save for '+h(S.config.subjects[$('pl_s').value].label)+', Term '+h($('pl_t').value)+'</button></div>';
+    }).catch(function(e){ if($('pl_out')) $('pl_out').innerHTML = '<div class="msg bad">'+h(e.message||'The file could not be read.')+'</div>'; });
+}
+function planSave(){
+  call('savePlan',{subject:$('pl_s').value, term:Number($('pl_t').value), items:PLAN_ITEMS}).then(function(r){ PLAN_ITEMS=[]; showAuto(r); }).catch(fail);
+}
+function autoAssignNow(){ call('autoAssign').then(showAuto).catch(fail); }
+function showAuto(r){
+  var groups = {}, order = [];
+  r.blank.forEach(function(b){ var k = [b.subject,b.role,b.name].join('|'); if(!groups[k]){ groups[k] = {b:b, weeks:[]}; order.push(k); } groups[k].weeks.push(b.week); });
+  var rows = order.map(function(k){ var g = groups[k], b = g.b; return '<tr><td>'+h(S.config.subjects[b.subject].label)+'</td><td>'+h(g.weeks.join(', '))+'</td><td>'+h(b.role)+'</td><td>'+h(b.name)+'</td><td>'+h(b.reason)+'</td></tr>'; }).join('');
+  openBox('<h1>Done</h1><div class="msg good">'+r.weeksAdded+' week(s) were assigned to '+r.people+' person(s). They received a notice.</div>'+
+    (rows ? '<p><b>Left blank for you to assign ('+order.length+' names):</b></p><div class="scroll"><table><tr><th>Subject</th><th>Weeks</th><th>Role</th><th>Name in the file</th><th>Reason</th></tr>'+rows+'</table></div>'
+          : '<p>Every name in the file was matched.</p>')+
+    '<div class="row"><button onclick="closeBox();go(\'admin\')">Close</button></div>');
+}
 function bulkAdmin(){
   return '<h2>Assign many people at once</h2><div class="card"><ol class="how"><li>Press <b>Download Excel Template</b>. The names of your writers and developers are already there.</li>'+
     '<li>Type the weeks, such as <b>1, 2, 3</b> or <b>1 to 3</b>. Then save the file.</li><li>Choose the file below. Check the list, then press Save.</li></ol>'+
