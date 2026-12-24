@@ -117,6 +117,12 @@ details.person summary,details.peoplebox>summary{cursor:pointer;list-style:none}
 details.person summary::before{content:'\25B8 ';color:var(--green)}details.person[open] summary::before{content:'\25BE '}details.person summary .small{display:block}
 details.peoplebox>summary h2{display:inline-block;margin:.6rem 0}details.peoplebox>summary::before{content:'\25B8 ';font-size:1.3rem;color:var(--green)}details.peoplebox[open]>summary::before{content:'\25BE '}
 .remwk{font-size:1.4rem;font-weight:800;margin-top:.3rem}
+details.wk summary .wkno{display:block;font-size:.95rem;font-weight:700;color:#6b5400}.wkti{display:block;font-size:1.2rem;color:#1e4a14;margin-top:.1rem}
+.lt{background:#fff7d6;border-left:6px solid #f2b705;border-radius:10px;padding:.6rem .9rem;margin:.8rem 0}.titleline{font-size:1.25rem;font-weight:800;color:#1e4a14}
+.sec{border-radius:12px;overflow:hidden;margin:.8rem 0;border:2px solid #cfd8c4}.secH{padding:.5rem .9rem;font-weight:800;letter-spacing:.04em;font-size:.95rem}.secB{padding:.7rem .9rem;background:#fff}
+.sec.comp{border-color:#1e6b2e}.sec.comp .secH{background:#1e6b2e;color:#fff}
+.sec.obj{border-color:#b8860b}.sec.obj .secH{background:#f2b705;color:#3a2a00}.sess{padding:.5rem 0;border-bottom:1px dashed #e0d7b0}.sess:last-child{border-bottom:0}
+.sec.tfx .secH{background:#5b6b73;color:#fff}.sec.team{border-color:#2d4a7a}.sec.team .secH{background:#2d4a7a;color:#fff}
 details.wk summary{cursor:pointer;list-style:none}details.wk summary::-webkit-details-marker{display:none}details.wk summary .small{display:block;margin-top:.2rem}
 details.wk h3{margin:.9rem 0 .2rem;color:var(--green,#1e4a14);font-size:1rem}.pre{white-space:pre-line;line-height:1.55}
 #sentence{font-size:1.15rem;margin:.9rem 0 0;line-height:1.8}
@@ -239,7 +245,7 @@ html{scroll-padding-top:11rem}
 <nav id="nav" aria-label="Menu"></nav>
 <main id="main"></main>
 <footer><b>BAHAGI : Bank of Aligned and Helpful Academic Guides in Imelda</b><br>Field Office of Imelda, Schools Division of Zamboanga Sibugay
-<div class="credit">Created by: <b>Mark Jumil T. Padilla</b>, School Head, Baluyan Elementary School<br>Date created: December 8, 2026<br>Version 2.3</div></footer>
+<div class="credit">Created by: <b>Mark Jumil T. Padilla</b>, School Head, Baluyan Elementary School<br>Date created: December 8, 2026<br>Version 2.4</div></footer>
 <div class="veil" id="veil"><div class="box" id="box" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="alert"></div>
 <canvas id="dust" aria-hidden="true"></canvas>
@@ -922,8 +928,8 @@ function applyFocus(){
 
 /* ---------- learning plan (public) ---------- */
 function mailto(p){ return '<a href="mailto:'+h(p.email)+'">'+h(p.email)+'</a>'; }
-function whoList(list){
-  return list.length ? list.map(function(p){ return p.email ? '<b>'+h(p.name)+'</b>, '+h(p.school)+', '+mailto(p) : h(p.name)+' <span class="small">(not yet registered)</span>'; }).join('<br>') : '<span class="small">Not yet assigned</span>';
+function whoList(list, missing){
+  return list.length ? list.map(function(p){ return p.email ? '<b>'+h(p.name)+'</b>, '+h(p.school)+', '+mailto(p) : h(p.name)+(missing===false?'':' <span class="small">(not yet registered)</span>'); }).join('<br>') : '<span class="small">Not yet assigned</span>';
 }
 function pagePlan(){
   var P = S.plan;
@@ -933,12 +939,19 @@ function pagePlan(){
   if(view==='obj'){
     var rows = P.plan.filter(function(x){ return x.s===subj; });
     var body = rows.length ? rows.map(function(x){
-      var first = String(x.c||'').split('\n')[0];
-      return '<details class="card wk"><summary><b>Term '+x.t+', Week '+x.w+'</b><span class="small"> '+h(first)+'</span></summary>'+
-        '<h3>Learning competencies</h3><div class="pre">'+h(x.c)+'</div>'+
-        (x.f?'<h3>Text focus</h3><div class="pre">'+h(x.f)+'</div>':'')+
-        x.o.map(function(o,i){ return '<h3>Session '+(i+1)+'</h3><div class="pre">'+h(o)+'</div>'; }).join('')+
-        '<h3>LPT writer</h3><div>'+whoList(x.wr)+'</div><h3>PPT developer</h3><div>'+whoList(x.pp)+'</div></details>';
+      var title = x.ti || String(x.c||'').split('\n')[0];
+      return '<details class="card wk"><summary><span class="wkno">Term '+x.t+', Week '+x.w+'</span><b class="wkti">'+h(title)+'</b></summary>'+
+        '<div class="lt"><span class="small">Suggested lesson title</span><div class="titleline">'+h(title)+'</div></div>'+
+        '<div class="sec comp"><div class="secH">LEARNING COMPETENCIES</div><div class="secB pre">'+h(x.c)+'</div></div>'+
+        (x.f?'<div class="sec tfx"><div class="secH">TEXT FOCUS</div><div class="secB pre">'+h(x.f)+'</div></div>':'')+
+        '<div class="sec obj"><div class="secH">LEARNING OBJECTIVES</div><div class="secB">'+
+          x.o.map(function(o,i){ return '<div class="sess"><b>Session '+(i+1)+'</b><div class="pre">'+h(o)+'</div></div>'; }).join('')+'</div></div>'+
+        '<div class="sec team"><div class="secH">TEAM</div><div class="secB">'+
+          '<h3>LPT writer</h3><div>'+whoList(x.wr)+'</div>'+
+          '<h3>PPT developer</h3><div>'+whoList(x.pp)+(x.sameDev&&x.pp.length?'<div class="small">Same as the LPT writer</div>':'')+'</div>'+
+          (x.qa&&x.qa.length?'<h3>QA</h3><div>'+whoList(x.qa,false)+'</div>':'')+
+          (x.vl&&x.vl.length?'<h3>Validators</h3><div>'+whoList(x.vl,false)+'</div>':'')+
+        '</div></div></details>';
     }).join('') : '<div class="card">The learning objectives for this subject are not yet posted. Please check again soon.</div>';
     $('main').innerHTML = '<h1>Learning Plan</h1>'+tabs+'<p class="small">Use these competencies and objectives to make your own LPT or PPT, even if the shared one is not yet uploaded.</p>'+
       '<label for="ps">Subject and grade level</label><select id="ps" onchange="S.planSubject=this.value;draw()">'+Object.keys(P.subjects).map(function(k){ return opt(k,P.subjects[k].label,subj); }).join('')+'</select>'+
@@ -1452,13 +1465,16 @@ function parsePlan(tables){
   var items = [], cur = null;
   tables.forEach(function(rows){ rows.forEach(function(r){
     var a = String(r[0]==null?'':r[0]).trim().toLowerCase(), v = r.slice(1).map(function(x){ return String(x==null?'':x).trim(); });
-    if(a==='week #' || a==='week'){ var m = (v[0]||'').match(/\d+/); if(!m) return; cur = {week:+m[0], competencies:'', objectives:[], textFocus:'', writer:'', developer:''}; items.push(cur); }
+    if(a==='week #' || a==='week'){ var m = (v[0]||'').match(/\d+/); if(!m) return; cur = {week:+m[0], competencies:'', objectives:[], textFocus:'', writer:'', developer:'', title:'', qa:'', validators:''}; items.push(cur); }
     else if(!cur) return;
     else if(a==='learning competencies') cur.competencies = v[0]||'';
     else if(a==='learning objectives') cur.objectives = v.filter(String);
     else if(a==='text focus') cur.textFocus = v[0]||'';
     else if(a==='writer') cur.writer = v[0]||'';
     else if(a==='ppt developer') cur.developer = v[0]||'';
+    else if(a==='lesson title' || a==='title') cur.title = v[0]||'';
+    else if(a==='qa') cur.qa = v[0]||'';
+    else if(a==='validator' || a==='validators') cur.validators = v[0]||'';
   }); });
   return items;
 }
